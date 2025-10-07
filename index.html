@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>لعبة تعلم الإنجليزية — 100 كلمة (داكن)</title>
+<style>
+  :root{
+    --bg:#071026; --panel:#0f1724; --card:#0b1220; --accent:#60a5fa; --accent2:#ffd166; --muted:#9fb0c8;
+    --success:#34d399; --danger:#fb7185;
+    font-family: "Noto Naskh Arabic", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; padding:18px; background:linear-gradient(180deg,var(--bg),#031026); color:#ecf8ff;
+    display:flex; align-items:flex-start; justify-content:center;
+  }
+  .wrap{width:100%; max-width:1150px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.06)); border-radius:12px; padding:16px; box-shadow:0 18px 60px rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.03);}
+  header{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;}
+  h1{margin:0; font-size:20px; color:var(--accent)}
+  .controls{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .btn{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:8px 12px; color:var(--muted); border-radius:8px; border:1px solid rgba(255,255,255,0.03); cursor:pointer; font-weight:700}
+  .btn.primary{color:#041628; background:linear-gradient(90deg,var(--accent),var(--accent2)); box-shadow:0 8px 26px rgba(96,165,250,0.08)}
+  main{display:flex; gap:14px; margin-top:14px; align-items:flex-start;}
+  .left{flex:1; min-width:340px}
+  .right{width:340px}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(0,0,0,0.05)); border-radius:10px; padding:14px; border:1px solid rgba(255,255,255,0.03); margin-bottom:12px;}
+  .small{font-size:13px; color:var(--muted)}
+  .flashcard{
+    height:180px; display:flex; align-items:center; justify-content:center; border-radius:12px; background:linear-gradient(180deg,#031524,#042436); font-size:38px; font-weight:900; cursor:pointer; user-select:none;
+  }
+  .meta{display:flex; justify-content:space-between; gap:8px; margin-top:10px; align-items:center}
+  .choices{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:10px}
+  .choice{background:linear-gradient(180deg,#051b2a,#062733); padding:12px; border-radius:10px; cursor:pointer; border:1px solid rgba(255,255,255,0.02); text-align:center; font-weight:800; color:#e8f8ff}
+  .choice.correct{outline:3px solid rgba(52,211,153,0.16); background:linear-gradient(90deg,#a7f3d0,#60a5fa); color:#012}
+  .choice.wrong{outline:3px solid rgba(251,113,133,0.16); background:linear-gradient(90deg,#ffcccb,#fb923c)}
+  .match-grid{display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap}
+  .col{flex:1; min-width:260px}
+  .list{display:flex; flex-direction:column; gap:8px; padding:6px}
+  .item{
+    background:linear-gradient(180deg,#062235,#0b3348); border-radius:10px; padding:12px 14px; cursor:pointer; color:#e8f8ff; font-weight:800; user-select:none; border:2px solid rgba(255,255,255,0.02);
+  }
+  .item.hint{box-shadow:0 6px 20px rgba(0,0,0,0.5); transform:translateY(-2px)}
+  .item.dragging{opacity:0.6}
+  .dropzone{min-height:54px; margin:6px 0; background:rgba(255,255,255,0.012); border-radius:10px; display:flex; align-items:center; justify-content:center; border:2px dashed rgba(255,255,255,0.03); padding:8px; color:var(--muted); font-weight:800}
+  .matched{ background:linear-gradient(90deg,#60a5fa,#34d399); color:#012; border:2px solid rgba(255,255,255,0.04); }
+  .wrong{ animation:shake .35s; background:linear-gradient(90deg,#fb7185,#fb923c); }
+  @keyframes shake { 0%{transform:translateX(0)}25%{transform:translateX(-7px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}100%{transform:translateX(0)}}
+  .progress{height:10px; background:rgba(255,255,255,0.03); border-radius:6px; overflow:hidden}
+  .progress > i{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  footer{display:flex; justify-content:space-between; margin-top:10px; gap:8px; align-items:center; flex-wrap:wrap}
+  .voiceSelect{width:100%}
+  @media(max-width:940px){ main{flex-direction:column} .right{width:100%} .col{min-width:unset} }
+</style>
+</head>
+<body dir="rtl">
+  <div class="wrap" role="application" aria-live="polite">
+    <header>
+      <h1>لعبة تعلم الإنجليزية — 100 كلمة</h1>
+      <div class="controls">
+        <button id="modeFlash" class="btn primary">بطاقات</button>
+        <button id="modeQuiz" class="btn">اختبار</button>
+        <button id="modeMatch" class="btn">مطابقة</button>
+        <button id="modeListen" class="btn">استماع</button>
+        <button id="resetStats" class="btn">إعادة الإحصاءات</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="left">
+        <div id="area"></div>
+
+        <div class="card">
+          <div class="meta">
+            <div class="small">تصفية حسب الفئة</div>
+            <div>
+              <select id="filterCategory">
+                <option value="all">الكل</option>
+                <option value="nouns">أسماء</option>
+                <option value="verbs">أفعال</option>
+                <option value="adjectives">صفات</option>
+                <option value="phrases">عبارات</option>
+                <option value="misc">أخرى</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top:12px" class="meta">
+            <div class="small">نطق / صوت</div>
+            <div style="width:100%">
+              <select id="voiceSelect" class="voiceSelect"></select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="right">
+        <div class="card">
+          <div class="small">الإحصاءات</div>
+          <div style="display:flex; gap:10px; margin-top:8px; flex-wrap:wrap">
+            <div class="small">نقاط: <strong id="points">0</strong></div>
+            <div class="small">صحيح: <strong id="correctCount">0</strong></div>
+            <div class="small">خطأ: <strong id="wrongCount">0</strong></div>
+          </div>
+          <div style="margin-top:10px">
+            <div class="small">تقدّم الجلسة</div>
+            <div class="progress" style="margin-top:6px"><i id="progBar"></i></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="small">عينة كلمات</div>
+          <ul id="wordList" style="margin-top:8px; padding-left:18px; color:var(--muted)"></ul>
+        </div>
+
+        <div class="card">
+          <div class="small">نصائح</div>
+          <ol style="margin-top:8px; padding-left:18px; color:var(--muted)">
+            <li>استخدمي البطاقات للمراجعة ثم اختبري نفسك.</li>
+            <li>استمعي للنطق وكرّري الكلمة بصوت عالٍ.</li>
+            <li>المطابقة تعمل باللمس أو بالسحب/الإفلات.</li>
+          </ol>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      <div class="small">نطق: يجرب صوت المتصفح ثم يستخدم Google TTS إذا لم تتوفر أصوات.</div>
+      <div class="small">🔊 اضغطي على البطاقة أو زر النطق لسماع الكلمة.</div>
+    </footer>
+  </div>
+
+<script>
+/* اللعبة كاملة — داكنة، 100 كلمة، أوضاع: flash / quiz / match / listen
+   - Match يدعم tap-to-match و drag/drop
+   - TTS ذكي (speechSynthesis ثم Google TTS)
+*/
+
+// ========== بيانات 100 كلمة ==========
+const WORDS = [
+  // nouns (20)
+  {en:"apple", ar:"تفاحة", example:"I ate an apple.", cat:"nouns"},
+  {en:"book", ar:"كتاب", example:"She reads a book.", cat:"nouns"},
+  {en:"house", ar:"منزل", example:"My house is big.", cat:"nouns"},
+  {en:"school", ar:"مدرسة", example:"He goes to school.", cat:"nouns"},
+  {en:"car", ar:"سيارة", example:"The car is red.", cat:"nouns"},
+  {en:"water", ar:"ماء", example:"I need water.", cat:"nouns"},
+  {en:"food", ar:"طعام", example:"The food is delicious.", cat:"nouns"},
+  {en:"phone", ar:"هاتف", example:"Call me on my phone.", cat:"nouns"},
+  {en:"friend", ar:"صديق", example:"She is my friend.", cat:"nouns"},
+  {en:"city", ar:"مدينة", example:"The city is noisy.", cat:"nouns"},
+  {en:"family", ar:"عائلة", example:"My family is small.", cat:"nouns"},
+  {en:"computer", ar:"حاسوب", example:"I use a computer.", cat:"nouns"},
+  {en:"job", ar:"وظيفة", example:"He has a new job.", cat:"nouns"},
+  {en:"time", ar:"وقت", example:"I don't have time.", cat:"nouns"},
+  {en:"money", ar:"مال", example:"Money is important.", cat:"nouns"},
+  {en:"music", ar:"موسيقى", example:"I like music.", cat:"nouns"},
+  {en:"market", ar:"سوق", example:"She went to the market.", cat:"nouns"},
+  {en:"door", ar:"باب", example:"Close the door.", cat:"nouns"},
+  {en:"window", ar:"نافذة", example:"Open the window.", cat:"nouns"},
+  {en:"light", ar:"ضوء", example:"Turn on the light.", cat:"nouns"},
+
+  // verbs (20)
+  {en:"eat", ar:"يأكل", example:"I eat breakfast.", cat:"verbs"},
+  {en:"read", ar:"يقرأ", example:"She reads quickly.", cat:"verbs"},
+  {en:"write", ar:"يكتب", example:"Write your name.", cat:"verbs"},
+  {en:"go", ar:"يذهب", example:"We go to school.", cat:"verbs"},
+  {en:"come", ar:"يأتي", example:"Come here.", cat:"verbs"},
+  {en:"see", ar:"يرى", example:"I see a bird.", cat:"verbs"},
+  {en:"hear", ar:"يسمع", example:"I hear music.", cat:"verbs"},
+  {en:"speak", ar:"يتحدث", example:"He speaks French.", cat:"verbs"},
+  {en:"listen", ar:"يستمع", example:"Listen carefully.", cat:"verbs"},
+  {en:"play", ar:"يلعب", example:"They play football.", cat:"verbs"},
+  {en:"work", ar:"يعمل", example:"I work from home.", cat:"verbs"},
+  {en:"buy", ar:"يشتري", example:"She buys vegetables.", cat:"verbs"},
+  {en:"sell", ar:"يبيع", example:"He sells books.", cat:"verbs"},
+  {en:"help", ar:"يساعد", example:"Can you help me?", cat:"verbs"},
+  {en:"learn", ar:"يتعلم", example:"I learn English.", cat:"verbs"},
+  {en:"teach", ar:"يعلم", example:"She teaches math.", cat:"verbs"},
+  {en:"drive", ar:"يقود", example:"He drives a car.", cat:"verbs"},
+  {en:"run", ar:"يركض", example:"They run fast.", cat:"verbs"},
+  {en:"walk", ar:"يمشي", example:"We walk home.", cat:"verbs"},
+  {en:"think", ar:"يفكر", example:"I think about it.", cat:"verbs"},
+
+  // adjectives (20)
+  {en:"good", ar:"جيد", example:"This is good.", cat:"adjectives"},
+  {en:"bad", ar:"سيئ", example:"That's bad news.", cat:"adjectives"},
+  {en:"big", ar:"كبير", example:"A big building.", cat:"adjectives"},
+  {en:"small", ar:"صغير", example:"A small cat.", cat:"adjectives"},
+  {en:"hot", ar:"حار", example:"The soup is hot.", cat:"adjectives"},
+  {en:"cold", ar:"بارد", example:"The water is cold.", cat:"adjectives"},
+  {en:"new", ar:"جديد", example:"A new phone.", cat:"adjectives"},
+  {en:"old", ar:"قديم", example:"An old book.", cat:"adjectives"},
+  {en:"happy", ar:"سعيد", example:"She is happy.", cat:"adjectives"},
+  {en:"sad", ar:"حزين", example:"He feels sad.", cat:"adjectives"},
+  {en:"easy", ar:"سهل", example:"This task is easy.", cat:"adjectives"},
+  {en:"difficult", ar:"صعب", example:"A difficult exam.", cat:"adjectives"},
+  {en:"fast", ar:"سريع", example:"A fast car.", cat:"adjectives"},
+  {en:"slow", ar:"بطيء", example:"A slow computer.", cat:"adjectives"},
+  {en:"clean", ar:"نظيف", example:"The room is clean.", cat:"adjectives"},
+  {en:"dirty", ar:"قذر", example:"The floor is dirty.", cat:"adjectives"},
+  {en:"cheap", ar:"رخيص", example:"A cheap product.", cat:"adjectives"},
+  {en:"expensive", ar:"غالي", example:"An expensive watch.", cat:"adjectives"},
+  {en:"strong", ar:"قوي", example:"He is strong.", cat:"adjectives"},
+  {en:"weak", ar:"ضعيف", example:"She feels weak.", cat:"adjectives"},
+
+  // phrases & misc (20)
+  {en:"How are you?", ar:"كيف حالك؟", example:"—How are you? —I'm fine.", cat:"phrases"},
+  {en:"Thank you", ar:"شكراً", example:"Thank you for your help.", cat:"phrases"},
+  {en:"Please", ar:"من فضلك", example:"Please sit down.", cat:"phrases"},
+  {en:"Excuse me", ar:"عفواً", example:"Excuse me, can I pass?", cat:"phrases"},
+  {en:"I'm sorry", ar:"أنا آسف", example:"I'm sorry for that.", cat:"phrases"},
+  {en:"Good morning", ar:"صباح الخير", example:"Good morning everyone.", cat:"phrases"},
+  {en:"Good night", ar:"تصبح على خير", example:"Good night!", cat:"phrases"},
+  {en:"See you", ar:"أراك لاحقاً", example:"See you tomorrow.", cat:"phrases"},
+  {en:"I love you", ar:"أحبك", example:"I love you so much.", cat:"phrases"},
+  {en:"What's your name?", ar:"ما اسمك؟", example:"What's your name? —My name is Ali.", cat:"phrases"},
+  {en:"Breakfast", ar:"فطور", example:"I had breakfast early.", cat:"misc"},
+  {en:"Dinner", ar:"عشاء", example:"Dinner is ready.", cat:"misc"},
+  {en:"Holiday", ar:"عطلة", example:"We have a holiday next week.", cat:"misc"},
+  {en:"Weather", ar:"طقس", example:"The weather is nice.", cat:"misc"},
+  {en:"Restaurant", ar:"مطعم", example:"Let's go to a restaurant.", cat:"misc"},
+  {en:"Airport", ar:"مطار", example:"The airport is crowded.", cat:"misc"},
+  {en:"Ticket", ar:"تذكرة", example:"Buy a ticket.", cat:"misc"},
+  {en:"Computer science", ar:"علوم الحاسب", example:"He studies computer science.", cat:"misc"},
+  {en:"Internet", ar:"الإنترنت", example:"The internet is fast.", cat:"misc"},
+  {en:"Exercise", ar:"تمرين", example:"I do exercise daily.", cat:"misc"}
+];
+
+// ========== حالة اللعبة وإحصاءات ==========
+let state = {
+  mode: 'flash', // flash, quiz, match, listen
+  filteredWords: WORDS.slice(),
+  currentIndex: 0,
+  points: 0,
+  correct: 0,
+  wrong: 0,
+  sessionTotal: 12,
+  quizOrder: [],
+  voices: [],
+  voice: null
+};
+
+// ========== عناصر DOM ==========
+const area = document.getElementById('area');
+const modeFlash = document.getElementById('modeFlash');
+const modeQuiz = document.getElementById('modeQuiz');
+const modeMatch = document.getElementById('modeMatch');
+const modeListen = document.getElementById('modeListen');
+const resetStatsBtn = document.getElementById('resetStats');
+const pointsEl = document.getElementById('points');
+const correctEl = document.getElementById('correctCount');
+const wrongEl = document.getElementById('wrongCount');
+const progBar = document.getElementById('progBar');
+const filterCategory = document.getElementById('filterCategory');
+const wordListEl = document.getElementById('wordList');
+const voiceSelect = document.getElementById('voiceSelect');
+
+// ========== أدوات مساعدة ==========
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]] } return arr; }
+function uid(){ return Math.random().toString(36).slice(2,9); }
+
+// ========== فلترة وتحديث قائمة ==========
+function applyFilter(){
+  const cat = filterCategory.value;
+  state.filteredWords = (cat==='all') ? WORDS.slice() : WORDS.filter(w => w.cat === cat);
+  updateWordList();
+  state.currentIndex = 0;
+  updateProgress();
+  renderMode();
+}
+filterCategory.addEventListener('change', applyFilter);
+
+function updateWordList(){
+  wordListEl.innerHTML = '';
+  const list = state.filteredWords.slice(0, 16);
+  for(const w of list){
+    const li = document.createElement('li');
+    li.textContent = `${w.en} — ${w.ar}`;
+    wordListEl.appendChild(li);
+  }
+}
+
+// ========== TTS ذكي ==========
+function loadVoices(){
+  try {
+    const synth = window.speechSynthesis;
+    let voices = synth.getVoices();
+    if (!voices.length){ setTimeout(loadVoices, 200); return; }
+    state.voices = voices.filter(v => v.lang.toLowerCase().startsWith('en') || v.name.toLowerCase().includes('english'));
+    if (!state.voices.length) state.voices = voices;
+    voiceSelect.innerHTML = '';
+    state.voices.forEach((v,i)=>{ const opt = document.createElement('option'); opt.value=i; opt.textContent = `${v.name} — ${v.lang}`; voiceSelect.appendChild(opt); });
+    if (state.voices.length) state.voice = state.voices[0];
+  } catch(e){ console.warn(e); }
+}
+window.speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+voiceSelect.addEventListener('change', ()=>{ const idx = Number(voiceSelect.value); state.voice = state.voices[idx] || null; });
+
+function speak(text, lang='en'){
+  if ('speechSynthesis' in window && window.speechSynthesis.getVoices().length > 0){
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = (lang==='en' ? 'en-US' : lang);
+    if (state.voice) u.voice = state.voice;
+    u.rate = 0.95; u.pitch = 1;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } else {
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${lang}&client=tw-ob`;
+    const a = new Audio(url);
+    a.play().catch(err=>console.warn('TTS error', err));
+  }
+}
+
+// ========== تبديل الأوضاع ==========
+modeFlash.addEventListener('click', ()=>switchMode('flash'));
+modeQuiz.addEventListener('click', ()=>switchMode('quiz'));
+modeMatch.addEventListener('click', ()=>switchMode('match'));
+modeListen.addEventListener('click', ()=>switchMode('listen'));
+resetStatsBtn.addEventListener('click', resetStats);
+
+function switchMode(m){
+  state.mode = m;
+  [modeFlash, modeQuiz, modeMatch, modeListen].forEach(b => b.classList.remove('primary'));
+  if (m==='flash') modeFlash.classList.add('primary');
+  if (m==='quiz') modeQuiz.classList.add('primary');
+  if (m==='match') modeMatch.classList.add('primary');
+  if (m==='listen') modeListen.classList.add('primary');
+
+  if (m==='quiz' || m==='listen'){ prepareQuizOrder(); state.currentIndex = 0; }
+  if (m==='flash') state.currentIndex = 0;
+  renderMode();
+}
+
+function prepareQuizOrder(){
+  const pool = state.filteredWords.slice();
+  shuffle(pool);
+  state.quizOrder = pool.slice(0, Math.min(state.sessionTotal, pool.length));
+}
+
+// ========== رندر حسب الوضع ==========
+function renderMode(){
+  area.innerHTML = '';
+  if (state.mode === 'flash') renderFlash();
+  else if (state.mode === 'quiz') renderQuiz();
+  else if (state.mode === 'match') renderMatch(); 
+  else if (state.mode === 'listen') renderListen();
+  updateStatsDisplay();
+}
+
+// ========== Flashcards ==========
+function renderFlash(){
+  const card = document.createElement('div'); card.className='card';
+  const flash = document.createElement('div'); flash.className='flashcard'; flash.tabIndex=0;
+  let flipped = false;
+  const words = state.filteredWords.length ? state.filteredWords : WORDS;
+  const show = ()=> {
+    const w = words[state.currentIndex % words.length];
+    flash.innerHTML = `<div style="text-align:center">${flipped ? `<div style="font-size:20px;color:var(--muted)">${w.en}</div><div style="font-size:14px;color:var(--muted)">${w.example}</div><div style="margin-top:8px;font-size:20px;color:var(--accent)">${w.ar}</div>` : `<div style="font-size:42px">${w.en}</div><div style="margin-top:6px;font-size:14px;color:var(--muted)">اضغطي للقلب أو للاستماع</div>`}</div>`;
+  };
+  show();
+
+  flash.addEventListener('click', ()=>{
+    const words = state.filteredWords.length ? state.filteredWords : WORDS;
+    const w = words[state.currentIndex % words.length];
+    if (!flipped){ flipped = true; show(); speak(w.en); }
+    else { flipped = false; state.currentIndex = (state.currentIndex+1) % words.length; show(); }
+    updateProgress();
+  });
+
+  const footer = document.createElement('div'); footer.className='meta';
+  footer.innerHTML = `<div class="small">اضغطي على البطاقة للقلب</div><div><button class="btn" id="speakBtn">🔊 نطق</button> <button class="btn" id="nextFlash">التالي</button></div>`;
+  card.appendChild(flash); card.appendChild(footer); area.appendChild(card);
+
+  document.getElementById('speakBtn').addEventListener('click', ()=>{
+    const w = (state.filteredWords.length?state.filteredWords:WORDS)[state.currentIndex % (state.filteredWords.length||WORDS.length)];
+    speak(w.en);
+  });
+  document.getElementById('nextFlash').addEventListener('click', ()=>{
+    state.currentIndex = (state.currentIndex + 1) % (state.filteredWords.length || WORDS.length);
+    renderMode();
+  });
+
+  updateProgress();
+}
+
+// ========== Quiz ==========
+function renderQuiz(){
+  const card = document.createElement('div'); card.className='card';
+  const qa = document.createElement('div'); qa.className='quiz-area';
+  if (!state.quizOrder.length) prepareQuizOrder();
+  const idx = state.currentIndex;
+  const pool = state.quizOrder;
+  const current = pool[idx];
+  if (!current){ area.innerHTML = '<div class="card"><div class="small">لا توجد كلمات كافية.</div></div>'; return; }
+  const askArabic = Math.random() < 0.5;
+  const promptText = askArabic ? `ما هي الترجمة الإنجليزية لـ: «${current.ar}»؟` : `ما معنى الكلمة: «${current.en}»؟`;
+  const prompt = document.createElement('div');
+  prompt.innerHTML = `<div class="small">سؤال ${idx+1} من ${pool.length}</div><h2 style="margin:6px 0">${promptText}</h2>`;
+  qa.appendChild(prompt);
+
+  const choicesContainer = document.createElement('div'); choicesContainer.className='choices';
+  const choices = [current];
+  const poolOther = state.filteredWords.filter(w => w !== current);
+  shuffle(poolOther);
+  while (choices.length < 4 && poolOther.length) choices.push(poolOther.pop());
+  shuffle(choices);
+
+  choices.forEach(ch=>{
+    const d = document.createElement('div'); d.className='choice'; d.textContent = askArabic ? ch.en : ch.ar;
+    choicesContainer.appendChild(d);
+    d.addEventListener('click', ()=>{
+      Array.from(choicesContainer.children).forEach(c=>c.style.pointerEvents='none');
+      const correctText = askArabic ? current.en : current.ar;
+      if (d.textContent === correctText){
+        d.classList.add('correct'); state.points += 10; state.correct++; pointsEl.textContent = state.points; correctEl.textContent = state.correct;
+        speak(current.en);
+      } else {
+        d.classList.add('wrong'); state.points = Math.max(0, state.points - 2); state.wrong++; wrongEl.textContent = state.wrong;
+        Array.from(choicesContainer.children).forEach(c=>{ if (c.textContent === correctText) c.classList.add('correct'); });
+        speak(current.en);
+      }
+      setTimeout(()=>{ state.currentIndex++; if (state.currentIndex >= pool.length) showQuizResults(); else renderMode(); updateProgress(); }, 900);
+    });
+  });
+
+  qa.appendChild(choicesContainer);
+  const nav = document.createElement('div'); nav.className='meta';
+  nav.innerHTML = `<div class="small">اضغطي على الإجابة الصحيحة</div><div><button class="btn" id="skipQ">تخطي</button></div>`;
+  card.appendChild(qa); card.appendChild(nav); area.appendChild(card);
+
+  document.getElementById('skipQ').addEventListener('click', ()=>{
+    state.currentIndex++;
+    if (state.currentIndex >= state.quizOrder.length) showQuizResults();
+    else renderMode();
+    updateProgress();
+  });
+
+  updateProgress();
+}
+
+function showQuizResults(){
+  const card = document.createElement('div'); card.className='card';
+  card.innerHTML = `<h2>انتهى الاختبار</h2>
+    <p class="small">النتيجة: ${state.points} نقطة — صحيح: ${state.correct} — خطأ: ${state.wrong}</p>
+    <div style="margin-top:10px"><button class="btn primary" id="retryQuiz">إعادة الاختبار</button> <button class="btn" id="reviewWrong">مراجعة</button></div>`;
+  area.innerHTML = ''; area.appendChild(card);
+  document.getElementById('retryQuiz').addEventListener('click', ()=>{ state.points=0; state.correct=0; state.wrong=0; state.currentIndex=0; prepareQuizOrder(); renderMode(); updateStatsDisplay(); });
+  document.getElementById('reviewWrong').addEventListener('click', ()=>{ state.points=0; state.correct=0; state.wrong=0; state.currentIndex=0; prepareQuizOrder(); renderMode(); });
+}
+
+// ========== Match (tap & drag) ==========
+function renderMatch(){
+  const card = document.createElement('div'); card.className='card';
+  const heading = document.createElement('div'); heading.className='small'; heading.textContent='اضغطي على كلمة إنجليزية ثم اضغطي على الترجمة العربية (أو اسحبها).';
+  card.appendChild(heading);
+  const grid = document.createElement('div'); grid.className='match-grid';
+
+  // choose up to N pairs
+  const pool = state.filteredWords.slice();
+  shuffle(pool);
+  const size = Math.min(8, pool.length);
+  const pairs = pool.slice(0, size).map(p => ({ id: uid(), en: p.en, ar: p.ar, matched:false }));
+
+  // left (english) and right (arabic) orders
+  const leftOrder = shuffle(pairs.slice());
+  const rightOrder = shuffle(pairs.slice());
+
+  // build columns
+  const leftCol = document.createElement('div'); leftCol.className='col';
+  const rightCol = document.createElement('div'); rightCol.className='col';
+  const leftList = document.createElement('div'); leftList.className='list';
+  const rightList = document.createElement('div'); rightList.className='list';
+
+  // track selection for tap-to-match
+  let selectedEN = null;
+
+  // create english items
+  leftOrder.forEach(p=>{
+    const it = document.createElement('div'); it.className='item en-item'; it.textContent = p.en; it.dataset.id = p.id; it.setAttribute('draggable','true');
+    // click selection
+    it.addEventListener('click', ()=>{
+      if (it.classList.contains('matched')) return;
+      const already = document.querySelectorAll('.en-item.hint'); already.forEach(x=>x.classList.remove('hint'));
+      if (selectedEN === p.id){ selectedEN = null; it.classList.remove('hint'); }
+      else { selectedEN = p.id; it.classList.add('hint'); }
+    });
+    // drag support
+    it.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', p.id); it.classList.add('dragging'); });
+    it.addEventListener('dragend', ()=> it.classList.remove('dragging'));
+    leftList.appendChild(it);
+  });
+
+  // create arabic dropzones
+  rightOrder.forEach(p=>{
+    const dz = document.createElement('div'); dz.className='dropzone ar-item'; dz.textContent = p.ar; dz.dataset.id = p.id;
+    dz.addEventListener('click', ()=>{
+      if (dz.classList.contains('matched')) return;
+      if (!selectedEN){
+        // play TTS of english if user taps arabic (practice)
+        const pair = pairs.find(x=>x.id===p.id);
+        if (pair) speak(pair.en);
+        return;
+      }
+      attemptMatchTap(selectedEN, p.id);
+      // clear selection visuals
+      document.querySelectorAll('.en-item.hint').forEach(x=>x.classList.remove('hint'));
+      selectedEN = null;
+    });
+    // drag/drop
+    dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('hint'); });
+    dz.addEventListener('dragleave', ()=> dz.classList.remove('hint'));
+    dz.addEventListener('drop', e=>{ e.preventDefault(); dz.classList.remove('hint'); const draggedId = e.dataTransfer.getData('text/plain'); attemptMatchTap(draggedId, p.id); });
+    rightList.appendChild(dz);
+  });
+
+  leftCol.appendChild(leftList); rightCol.appendChild(rightList); grid.appendChild(leftCol); grid.appendChild(rightCol);
+  card.appendChild(grid); area.appendChild(card);
+
+  // matching logic
+  function attemptMatchTap(enId, arId){
+    const enEl = document.querySelector(`.en-item[data-id="${enId}"]`);
+    const arEl = document.querySelector(`.ar-item[data-id="${arId}"]`);
+    // find pair objects
+    const enObj = pairs.find(x=>x.id===enId);
+    const arObj = pairs.find(x=>x.id===arId);
+    if (!enObj || !arObj) return;
+    if (enObj.matched || arObj.matched) return;
+
+    if (enId === arId){
+      // success
+      enObj.matched = arObj.matched = true;
+      if (enEl){ enEl.classList.add('matched'); enEl.style.pointerEvents='none'; }
+      if (arEl){ arEl.classList.add('matched'); arEl.style.pointerEvents='none'; }
+      state.points += 8; state.correct++; updateStatsDisplay();
+      speak(enObj.en);
+      // check complete
+      if (pairs.every(p=>p.matched)) setTimeout(()=> alert(`مبروك! أنهيتي جميع الأزواج. النقاط: ${state.points}`), 220);
+    } else {
+      // wrong
+      if (arEl) { arEl.classList.add('wrong'); setTimeout(()=> arEl.classList.remove('wrong'), 540); }
+      if (enEl) { enEl.classList.add('wrong'); setTimeout(()=> enEl.classList.remove('wrong'), 540); }
+      state.points = Math.max(0, state.points-3); state.wrong++; updateStatsDisplay();
+    }
+  }
+
+  updateProgress();
+}
+
+// ========== Listen ==========
+function renderListen(){
+  const card = document.createElement('div'); card.className='card';
+  const pool = state.filteredWords.length ? state.filteredWords.slice() : WORDS.slice();
+  shuffle(pool);
+  const choices = pool.slice(0, Math.min(6, pool.length));
+  const target = choices[Math.floor(Math.random()*choices.length)];
+  const title = document.createElement('div'); title.innerHTML = `<div class="small">اسمع الكلمة الإنجليزية واختر الترجمتها</div><h2 style="margin:8px 0">ما معنى هذه الكلمة؟</h2>`;
+  const playBtn = document.createElement('button'); playBtn.className='btn primary'; playBtn.textContent='🔊 تشغيل الصوت';
+  playBtn.addEventListener('click', ()=> speak(target.en));
+  title.appendChild(playBtn);
+
+  const choicesDiv = document.createElement('div'); choicesDiv.className='choices';
+  const opts = choices.map(c=>c.ar); shuffle(opts);
+  opts.forEach(opt=>{
+    const d = document.createElement('div'); d.className='choice'; d.textContent = opt;
+    d.addEventListener('click', ()=>{
+      Array.from(choicesDiv.children).forEach(c=>c.style.pointerEvents='none');
+      if (opt === target.ar){ d.classList.add('correct'); state.points += 10; state.correct++; updateStatsDisplay(); }
+      else { d.classList.add('wrong'); state.points = Math.max(0,state.points-2); state.wrong++; updateStatsDisplay(); Array.from(choicesDiv.children).forEach(c=>{ if (c.textContent===target.ar) c.classList.add('correct'); }); }
+      speak(target.en);
+      setTimeout(()=> switchMode('listen'), 900);
+      updateProgress();
+    });
+    choicesDiv.appendChild(d);
+  });
+
+  card.appendChild(title); card.appendChild(choicesDiv); area.appendChild(card);
+  speak(target.en);
+  updateProgress();
+}
+
+// ========== إحصاءات وتقدّم ==========
+function updateStatsDisplay(){
+  pointsEl.textContent = state.points;
+  correctEl.textContent = state.correct;
+  wrongEl.textContent = state.wrong;
+}
+function updateProgress(){
+  let pct = 0;
+  if (state.mode === 'quiz'){ const total = state.quizOrder.length || state.sessionTotal; const cur = Math.min(state.currentIndex, total); pct = Math.round((cur/total)*100); }
+  else { const total = state.filteredWords.length || WORDS.length; const cur = Math.min(state.currentIndex, total); pct = Math.round((cur/total)*100); }
+  const bar = document.getElementById('progBar');
+  if (bar) bar.style.width = pct + '%';
+  updateStatsDisplay();
+}
+
+// ========== أدوات عامة ==========
+function resetStats(){ state.points=0; state.correct=0; state.wrong=0; state.currentIndex=0; updateStatsDisplay(); updateProgress(); showMessage('تمت إعادة الإحصاءات'); }
+function showMessage(text){ const prev = document.querySelector('.wrap .notify'); if (prev) prev.remove(); const n = document.createElement('div'); n.className='notify card'; n.style.position='absolute'; n.style.top='12px'; n.style.left='50%'; n.style.transform='translateX(-50%)'; n.style.zIndex=9999; n.textContent=text; document.body.appendChild(n); setTimeout(()=> n.remove(), 1600); }
+
+// ========== init ==========
+applyFilter();
+switchMode('flash');
+
+// keyboard shortcuts
+window.addEventListener('keydown',(e)=>{
+  if (e.key==='1') switchMode('flash');
+  if (e.key==='2') switchMode('quiz');
+  if (e.key==='3') switchMode('match');
+  if (e.key==='4') switchMode('listen');
+  if (e.key===' ' && state.mode==='flash'){ const words = state.filteredWords.length?state.filteredWords:WORDS; const w = words[state.currentIndex % words.length]; speak(w.en); e.preventDefault(); }
+});
+</script>
+</body>
+</html>
